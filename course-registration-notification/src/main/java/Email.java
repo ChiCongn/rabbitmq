@@ -9,9 +9,10 @@ import java.util.concurrent.CountDownLatch;
 
 public class Email {
     private static final String EXCHANGE_NAME = "course.registered";
-    private static final String QUEUE_NAME = "queue.email";
+    private static final String DEFAULT_QUEUE_NAME = "queue.email";
 
     public static void main(String[] args) throws Exception {
+        String queueName = Helper.resolveQueueName(args, DEFAULT_QUEUE_NAME);
         Environment environment = new AmqpEnvironmentBuilder()
                 .connectionSettings()
                 .uri("amqp://guest:guest@localhost:5672/%2f")
@@ -23,18 +24,18 @@ public class Email {
 
             try (Management management = connection.management()) {
                 management.exchange(EXCHANGE_NAME).type(Management.ExchangeType.FANOUT).declare();
-                management.queue(QUEUE_NAME).declare();
+                management.queue(queueName).declare();
 
                 management.binding()
                         .sourceExchange(EXCHANGE_NAME)
-                        .destinationQueue(QUEUE_NAME)
+                        .destinationQueue(queueName)
                         .bind();
             }
 
-            System.out.println("========== [EmailService] Waiting for events on " + QUEUE_NAME + " ==========");
+            System.out.println("========== [EmailService] Waiting for events on " + queueName + " ==========");
 
             try (Consumer consumer = connection.consumerBuilder()
-                    .queue(QUEUE_NAME)
+                    .queue(queueName)
                     .messageHandler((context, message) -> {
                         String body = new String(message.body(), StandardCharsets.UTF_8);
                         Helper.CourseEvent event = Helper.parse(body);
