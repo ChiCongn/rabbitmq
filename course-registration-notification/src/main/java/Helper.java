@@ -5,6 +5,15 @@ public class Helper {
     public record CourseEvent(String eventId, String studentId, String courseCode, int credits) {
     }
 
+    public static String resolveQueueName(String[] args, String defaultQueueName) {
+        for (int i = 0; i < args.length - 1; i++) {
+            if ("--queue".equals(args[i]) && !args[i + 1].isBlank()) {
+                return args[i + 1].trim();
+            }
+        }
+        return defaultQueueName;
+    }
+
     public static CourseEvent parse(String json) {
         String eventId = extractString(json, "eventId");
         String studentId = extractString(json, "studentId");

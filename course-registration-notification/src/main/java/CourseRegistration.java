@@ -2,11 +2,15 @@ import com.rabbitmq.client.amqp.*;
 import com.rabbitmq.client.amqp.impl.AmqpEnvironmentBuilder;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 import java.util.UUID;
 
 public class CourseRegistration {
     private static final String COURSE_REGISTERED_EXCHANGE = "course.registered";
+
+    private final List<String> sentEvents = new ArrayList<>();
 
     private final Publisher publisher;
 
@@ -39,7 +43,20 @@ public class CourseRegistration {
         try (Scanner scanner = new Scanner(System.in)) {
             while (true) {
                 System.out.println("\n===== COURSE REGISTRATION =====");
-                app.registerCourse(scanner);
+                System.out.println("1. Register course");
+                System.out.println("2. Resend notification");
+                System.out.println("0. Exit");
+
+                String choice = scanner.nextLine().trim();
+
+                switch (choice) {
+                    case "1" -> app.registerCourse(scanner);
+                    case "2" -> app.resendEvent(scanner);
+                    case "0" -> {
+                        return;
+                    }
+                    default -> System.out.println("Invalid selection.");
+                }
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
@@ -70,10 +87,34 @@ public class CourseRegistration {
                 eventId, studentId, courseCode, credits
         );
 
+        sentEvents.add(json);
         publish(json);
 
         System.out.println("Course registered successfully!");
         System.out.println("Event ID: " + eventId);
+    }
+
+    private void resendEvent(Scanner scanner) {
+        if (sentEvents.isEmpty()) {
+            System.out.println("No previous events available.");
+            return;
+        }
+
+        for (int i = 0; i < sentEvents.size(); i++) {
+            System.out.printf("%d. %s%n", i + 1, sentEvents.get(i));
+        }
+
+        System.out.print("Select event index to resend (e.g. 1): ");
+
+        int index = Integer.parseInt(scanner.nextLine().trim()) - 1;
+
+        if (index < 0 || index >= sentEvents.size()) {
+            System.out.println("Invalid event selection.");
+            return;
+        }
+
+        publish(sentEvents.get(index));
+        System.out.println("Event resent successfully.");
     }
 
     private void publish(String json) {

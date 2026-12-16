@@ -11,10 +11,11 @@ import java.util.concurrent.CountDownLatch;
 
 public class TuitionFee {
     private static final String EXCHANGE_NAME = "course.registered";
-    private static final String QUEUE_NAME = "queue.tuition";
+    private static final String DEFAULT_QUEUE_NAME = "queue.tuition";
     private static final int PRICE_PER_CREDIT = 500_000;
 
     public static void main(String[] args) throws Exception {
+        String queueName = Helper.resolveQueueName(args, DEFAULT_QUEUE_NAME);
         Map<String, Integer> studentBalances = new HashMap<>();
 
         Environment environment = new AmqpEnvironmentBuilder()
@@ -27,17 +28,17 @@ public class TuitionFee {
 
             try (Management management = connection.management()) {
                 management.exchange(EXCHANGE_NAME).type(Management.ExchangeType.FANOUT).declare();
-                management.queue(QUEUE_NAME).declare();
+                management.queue(queueName).declare();
                 management.binding()
                         .sourceExchange(EXCHANGE_NAME)
-                        .destinationQueue(QUEUE_NAME)
+                        .destinationQueue(queueName)
                         .bind();
             }
 
-            System.out.println("========== [TuitionService] Waiting for events on " + QUEUE_NAME + " ==========");
+            System.out.println("========== [TuitionService] Waiting for events on " + queueName + " ==========");
 
             try (Consumer consumer = connection.consumerBuilder()
-                    .queue(QUEUE_NAME)
+                    .queue(queueName)
                     .messageHandler((context, message) -> {
                         String body = new String(message.body(), StandardCharsets.UTF_8);
                         Helper.CourseEvent event = Helper.parse(body);

@@ -13,9 +13,10 @@ import java.util.concurrent.CountDownLatch;
 
 public class Schedule {
     private static final String EXCHANGE_NAME = "course.registered";
-    private static final String QUEUE_NAME = "queue.schedule";
+    private static final String DEFAULT_QUEUE_NAME = "queue.schedule";
 
     public static void main(String[] args) throws Exception {
+        String queueName = Helper.resolveQueueName(args, DEFAULT_QUEUE_NAME);
         Map<String, List<String>> studentSchedules = new HashMap<>();
 
         Environment environment = new AmqpEnvironmentBuilder()
@@ -28,17 +29,17 @@ public class Schedule {
 
             try (Management management = connection.management()) {
                 management.exchange(EXCHANGE_NAME).type(Management.ExchangeType.FANOUT).declare();
-                management.queue(QUEUE_NAME).declare();
+                management.queue(queueName).declare();
                 management.binding()
                         .sourceExchange(EXCHANGE_NAME)
-                        .destinationQueue(QUEUE_NAME)
+                        .destinationQueue(queueName)
                         .bind();
             }
 
-            System.out.println("========== [ScheduleService] Waiting for events on " + QUEUE_NAME + " ==========");
+            System.out.println("========== [ScheduleService] Waiting for events on " + queueName + " ==========");
 
             try (Consumer consumer = connection.consumerBuilder()
-                    .queue(QUEUE_NAME)
+                    .queue(queueName)
                     .messageHandler((context, message) -> {
                         String body = new String(message.body(), StandardCharsets.UTF_8);
                         Helper.CourseEvent event = Helper.parse(body);
